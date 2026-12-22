@@ -1,24 +1,23 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { Link } from 'react-router';
 import { ArrowRight, Radar, Mail, CircleCheck, Plane, Bell, ChevronDown, ShieldCheck } from 'lucide-react';
 import { Brand, Footer } from '@/components/brand';
 import tokyo from '@/assets/tokyo-twilight.asset.json';
+import { usePageMeta } from '@/hooks/use-page-meta';
 
-export const Route = createFileRoute('/')({
-  head: () => ({ meta: [
-    { title: 'Flight Price Notifier — 機票降價就通知你' },
-    { name: 'description', content: '設定航線與目標價，機票降價就通知你。台北出發，讓下一趟旅行在預算內起飛。' },
-    { property: 'og:title', content: 'Flight Price Notifier — Travel more. Spend less.' },
-    { property: 'og:description', content: 'Set a route and a target price — we email you when the fare drops.' },
-    { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' },
-  ] }), component: LandingPage,
-});
 
 const features = [
   { icon: Radar, number: '01', title: '盯緊熱門航線', subtitle: 'Always-on route watching', description: '持續監控台北出發的熱門航線（東京、首爾），自動抓最低票價。', detail: 'We watch. You wander.' },
   { icon: Mail, number: '02', title: '達標自動通知', subtitle: 'Target-price email alerts', description: '低於你設定的目標價，就寄 email 提醒你，附上立即訂購連結。', detail: 'The right price, right in your inbox.' },
   { icon: CircleCheck, number: '03', title: '隨時取消', subtitle: 'Cancel anytime', description: '月訂閱制，不想用隨時停，沒有綁約。', detail: 'Your next trip. Your terms.' },
 ];
-function LandingPage() {
+const meta = {
+  title: 'Flight Price Notifier — 機票降價就通知你',
+  description: '設定航線與目標價，機票降價就通知你。台北出發，讓下一趟旅行在預算內起飛。',
+  ogTitle: 'Flight Price Notifier — Travel more. Spend less.',
+  ogDescription: 'Set a route and a target price — we email you when the fare drops.',
+};
+export function LandingPage() {
+  usePageMeta(meta);
   return <div className="overflow-hidden">
     <header className="site-width flex h-[94px] items-center justify-between gap-4 border-b border-border/70">
       <Brand/><nav className="flex items-center gap-8"><a href="#how-it-works" className="hidden text-xs text-muted-foreground transition-colors hover:text-foreground sm:block">How it works / 如何運作</a><Link to="/sign-in" className="primary-button"><span>Sign in / 登入</span><ArrowRight size={14}/></Link></nav>

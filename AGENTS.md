@@ -30,6 +30,6 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project architecture
-- Keep the supported TanStack Start and TanStack Router structure; the platform fixes the router and deployment runtime.
+- This is a static Vite + React single-page app hosted on Vercel. Routing is client-side with React Router (`src/router.tsx`); do not add SSR, server functions, or a server runtime.
 - Lovable Cloud handles email/password accounts only through auth.users; do not create custom tables or RPCs, because later application data belongs to AWS.
 - Use the generated browser client and validate account identity with getUser; session persistence is managed by the auth SDK.

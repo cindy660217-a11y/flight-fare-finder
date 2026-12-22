@@ -1,18 +1,23 @@
-import { QueryClient } from "@tanstack/react-query";
-import { createRouter } from "@tanstack/react-router";
-import { routeTree } from "./routeTree.gen";
+import { createBrowserRouter, type RouteObject } from "react-router";
 
-export const getRouter = () => {
-  // One client per request: a module-level QueryClient leaks cached data between SSR requests.
-  const queryClient = new QueryClient();
+import { Dashboard } from "@/routes/app";
+import { LandingPage } from "@/routes/index";
+import { NotFound, Root, RootError } from "@/routes/root";
+import { SignIn } from "@/routes/sign-in";
+import { SignUp } from "@/routes/sign-up";
 
-  const router = createRouter({
-    routeTree,
-    context: { queryClient },
-    scrollRestoration: true,
-    // Lets Query own freshness; set caching defaults on the QueryClient, not the router.
-    defaultPreloadStaleTime: 0,
-  });
+export const routes: RouteObject[] = [
+  {
+    element: <Root />,
+    errorElement: <RootError />,
+    children: [
+      { path: "/", element: <LandingPage /> },
+      { path: "/app", element: <Dashboard /> },
+      { path: "/sign-in", element: <SignIn /> },
+      { path: "/sign-up", element: <SignUp /> },
+      { path: "*", element: <NotFound /> },
+    ],
+  },
+];
 
-  return router;
-};
+export const createAppRouter = () => createBrowserRouter(routes);

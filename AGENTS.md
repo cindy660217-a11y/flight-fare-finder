@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project architecture
+- Keep the supported TanStack Start and TanStack Router structure; the platform fixes the router and deployment runtime.
+- Lovable Cloud handles email/password accounts only through auth.users; do not create custom tables or RPCs, because later application data belongs to AWS.
+- Use the generated browser client and validate account identity with getUser; session persistence is managed by the auth SDK.

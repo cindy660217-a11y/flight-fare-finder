@@ -1,27 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from 'react-router';
 import { ArrowRight, Plane, LogOut, Radar } from 'lucide-react';
 import { Brand, Footer } from '@/components/brand';
 import { useAuth } from '@/hooks/use-auth';
 import { supabase } from '@/integrations/supabase/client';
 import { dashboardAccess } from '@/lib/auth-access';
-export const Route = createFileRoute('/app')({ head: () => ({ meta: [
-  { title: 'Your dashboard / 儀表板 — Flight Price Notifier' }, { name: 'description', content: 'Your personal Flight Price Notifier dashboard. Route tracking is coming soon.' },
-  { property: 'og:title', content: 'Your dashboard — Flight Price Notifier' }, { property: 'og:description', content: '你的航線追蹤儀表板即將上線。' },
-  { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }, { name: 'robots', content: 'noindex' },
-] }), component: Dashboard });
-function Dashboard() {
+import { usePageMeta } from '@/hooks/use-page-meta';
+const meta = {
+  title: 'Your dashboard / 儀表板 — Flight Price Notifier',
+  description: 'Your personal Flight Price Notifier dashboard. Route tracking is coming soon.',
+  ogTitle: 'Your dashboard — Flight Price Notifier',
+  ogDescription: '你的航線追蹤儀表板即將上線。',
+  noindex: true,
+};
+export function Dashboard() {
+  usePageMeta(meta);
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const signingOut = useRef(false);
   const access = dashboardAccess(loading, user);
-  useEffect(() => { if (access === 'sign-in' && !signingOut.current) void navigate({ to: '/sign-in', replace: true }); }, [access, navigate]);
+  useEffect(() => { if (access === 'sign-in' && !signingOut.current) void navigate('/sign-in', { replace: true }); }, [access, navigate]);
   async function signOut() {
     signingOut.current = true;
     setBusy(true); setError('');
-    try { const { error: authError } = await supabase.auth.signOut(); if (authError) { signingOut.current = false; setError(authError.message); return; } await navigate({ to: '/', replace: true }); }
+    try { const { error: authError } = await supabase.auth.signOut(); if (authError) { signingOut.current = false; setError(authError.message); return; } await navigate('/', { replace: true }); }
     catch { signingOut.current = false; setError('Unable to sign out. Please try again.'); }
     finally { setBusy(false); }
   }

@@ -31,5 +31,6 @@ use the editor.
 
 ## Project architecture
 - This is a static Vite + React single-page app hosted on Vercel. Routing is client-side with React Router (`src/router.tsx`); do not add SSR, server functions, or a server runtime.
-- Lovable Cloud handles email/password accounts only through auth.users; do not create custom tables or RPCs, because later application data belongs to AWS.
-- Use the generated browser client and validate account identity with getUser; session persistence is managed by the auth SDK.
+- The backend is the owner's own Supabase project (`brizxqlfhrnzgmzedetj`), configured only through `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Do not enable or reconnect Lovable's built-in backend.
+- Supabase Auth handles email/password accounts only through auth.users; do not create custom tables or RPCs, because later application data belongs to AWS.
+- Use the browser client in `src/integrations/supabase/client.ts` and validate account identity with getUser; session persistence is managed by the auth SDK.

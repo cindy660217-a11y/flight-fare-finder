@@ -53,6 +53,16 @@ class SaveSubscription(unittest.TestCase):
         self.assertEqual(call["Key"], {"email": "a@example.com", "route": "TPE-TYO"})
         self.assertEqual(call["ExpressionAttributeValues"][":target"], Decimal(10000))
 
+    def test_every_configured_route_can_be_subscribed_and_named_in_the_email(self):
+        cities = load("fare_notification").CITIES
+        routes = json.loads((Path(__file__).resolve().parents[1] / "flight-routes.json").read_text())
+        for item in routes:
+            with self.subTest(plan=item["plan"]):
+                result = self.post({"plan_name": item["plan"], "target_price": 25000})
+                route = f"{item['origin']}-{item['destination']}"
+                self.assertEqual(json.loads(result["body"])["route"], route)
+                self.assertIn(item["destination"], cities)
+
     def test_rejects_bad_input(self):
         for body in (
             [], {}, {"plan_name": "paris", "target_price": 1}, {"plan_name": ["tokyo"], "target_price": 1},

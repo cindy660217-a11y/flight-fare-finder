@@ -9,6 +9,7 @@ const MAX_TARGET = 1_000_000;
 const plans: { name: PlanName; city: string; english: string; code: string; recentFare: number; traveller: TravellerName; ink: string }[] = [
   { name: 'tokyo', city: '東京', english: 'Taipei to Tokyo', code: 'TYO', recentFare: 9092, traveller: 'raincoat', ink: 'text-primary' },
   { name: 'seoul', city: '首爾', english: 'Taipei to Seoul', code: 'SEL', recentFare: 6573, traveller: 'skirt', ink: 'text-cobalt' },
+  { name: 'london', city: '倫敦', english: 'Taipei to London', code: 'LON', recentFare: 22110, traveller: 'suit', ink: 'text-leaf' },
 ];
 const twd = (amount: number) => `NT$${amount.toLocaleString('en-US')}`;
 
@@ -41,7 +42,7 @@ function PlanCard({ plan, target, onSaved }: { plan: (typeof plans)[number]; tar
     <p className="mt-4 text-sm leading-7 text-muted-foreground">{subscribed ? <>目前目標價 <strong className="text-foreground">{twd(target)}</strong>，達標就寄信給你。</> : <>參考價：12/23 查到的 1 月最低票價約 {twd(plan.recentFare)}。</>}</p>
     <form onSubmit={submit} className="mt-5">
       <label htmlFor={inputId} className="mb-2 block text-[13px]">Target price / 目標價（新台幣）</label>
-      <div className="flex flex-col gap-3 sm:flex-row">
+      <div className="flex flex-col gap-3 sm:flex-row md:flex-col">
         <input id={inputId} type="number" inputMode="numeric" required min={1} max={MAX_TARGET} step={1} value={value} onChange={event => { setValue(event.target.value); setMessage(null); }} placeholder={`例如 ${plan.recentFare}`} className="auth-input min-w-0 flex-1"/>
         <button type="submit" disabled={busy} className="primary-button">{busy ? '儲存中…' : subscribed ? '更新目標價' : '開始追蹤'}{!busy && <ArrowRight size={15}/>}</button>
       </div>
@@ -56,7 +57,7 @@ function SignInAgain({ className = '' }: { className?: string }) {
   return <p role="alert" className={`text-xs leading-6 text-destructive ${className}`}>登入已失效，請先登出，再<Link to="/sign-in" className="underline">重新登入</Link>。</p>;
 }
 
-/** The two routes a signed-in user can track, each with its saved target price. */
+/** The routes a signed-in user can track, each with its saved target price. */
 export function RoutePlans() {
   const [targets, setTargets] = useState<Partial<Record<PlanName, number>> | null>(null);
   const [error, setError] = useState<'failed' | 'sign-in' | null>(null);
@@ -70,5 +71,5 @@ export function RoutePlans() {
   if (error === 'sign-in') return <SignInAgain className="mt-10"/>;
   if (error) return <p role="alert" className="mt-10 text-sm text-destructive">無法載入你的訂閱。<button onClick={load} className="ml-2 underline">再試一次</button></p>;
   if (!targets) return <p role="status" className="mt-10 text-sm text-muted-foreground">Loading your routes / 正在載入你的航線…</p>;
-  return <div className="mt-10 grid gap-8 md:grid-cols-2">{plans.map(plan => <PlanCard key={plan.name} plan={plan} target={targets[plan.name]} onSaved={(name, target) => setTargets(current => ({ ...current, [name]: target }))}/>)}</div>;
+  return <div className="mt-10 grid gap-8 md:grid-cols-2 lg:grid-cols-3">{plans.map(plan => <PlanCard key={plan.name} plan={plan} target={targets[plan.name]} onSaved={(name, target) => setTargets(current => ({ ...current, [name]: target }))}/>)}</div>;
 }

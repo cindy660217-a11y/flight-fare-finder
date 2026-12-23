@@ -25,14 +25,15 @@ npm run dev
 
 ## Environment variables
 
-Sign-up and sign-in use the project's own Supabase project. Both values are browser-safe and are read at build time:
+Sign-up and sign-in use the project's own Supabase project. All values are browser-safe and are read at build time:
 
 | Variable | Value |
 | --- | --- |
 | `VITE_SUPABASE_URL` | Supabase project URL |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key (`sb_publishable_...`) |
+| `VITE_API_URL` | Subscription API (AWS API Gateway) |
 
-They are set in `.env` for local development. Add the same two variables in Vercel under Project Settings → Environment Variables, then redeploy. Never use a secret or `service_role` key here.
+They are set in `.env` for local development. `VITE_API_URL` is read from `.env` in Vercel builds too. Add the two Supabase variables in Vercel under Project Settings → Environment Variables, then redeploy. Never use a secret or `service_role` key here.
 
 ## Build and deploy
 

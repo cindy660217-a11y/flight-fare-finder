@@ -45,7 +45,7 @@ export function LandingPage() {
       <section id="how-it-works" className="site-width pb-20 pt-20">
         <div className="mb-8 text-center"><p className="mb-3 text-[11px] font-medium tracking-[.12em] text-primary">LESS SEARCHING. MORE EXPLORING.</p><h2 className="text-[27px] font-bold sm:text-[34px]">你的旅行值得，<span className="text-muted-foreground">更好的價格。</span></h2><p className="mt-3 text-sm text-muted-foreground">把找便宜機票的時間，留給規劃美好旅程。</p></div>
         <div className="feature-grid grid gap-14 md:grid-cols-3 md:gap-10">{features.map(({icon: Icon, ...feature}) => <article key={feature.number} className="feature-card"><div className="flex items-end justify-between border-b border-border pr-1"><FocusTraveller name={feature.traveller}/><span className="flex flex-col items-end gap-3 pb-4"><Icon size={24} strokeWidth={1.7} className={feature.ink}/><span className="text-xs tabular-nums text-muted-foreground">{feature.number}</span></span></div><h3 className="mt-5 text-[23px] font-bold">{feature.title}</h3><p className={`mt-1 text-xs font-medium ${feature.ink}`}>{feature.subtitle}</p><p className="mb-4 mt-4 text-sm leading-[1.9]">{feature.description}</p><p className="text-xs text-muted-foreground">{feature.detail}</p></article>)}</div>
-        <p className="mt-14 text-center text-xs text-muted-foreground">航線追蹤與通知功能即將上線。先建立帳號，準備迎接下一趟旅程。</p>
+        <p className="mt-14 text-center text-xs text-muted-foreground">建立帳號、選擇航線並設定目標價，就能開始追蹤。</p>
       </section>
     </main><Footer/>
   </div>;

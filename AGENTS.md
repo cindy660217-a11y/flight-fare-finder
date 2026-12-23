@@ -29,6 +29,10 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 
+## Project rules override the course skills
+- `.claude/skills/` holds unmodified copies of the course skills and is overwritten when they are re-synced. Do not record project decisions there. Where a course skill conflicts with this file or `docs/`, this file and `docs/` win.
+- Every user-facing API endpoint must verify the Supabase login and take the user's email from the verified identity, never from request parameters. Read `docs/subscription-api-auth.md` before building or verifying M1 or any later API; its acceptance tests are part of the M1 checklist.
+
 ## Project architecture
 - This is a static Vite + React single-page app hosted on Vercel. Routing is client-side with React Router (`src/router.tsx`); do not add SSR, server functions, or a server runtime.
 - Lovable Cloud handles email/password accounts only through auth.users; do not create custom tables or RPCs, because later application data belongs to AWS.

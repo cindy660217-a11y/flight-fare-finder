@@ -9,6 +9,7 @@ import boto3
 PLANS = {
     "tokyo": {"origin": "TPE", "destination": "TYO"},
     "seoul": {"origin": "TPE", "destination": "SEL"},
+    "london": {"origin": "TPE", "destination": "LON"},
 }
 MAX_TARGET_TWD = 1_000_000
 table = boto3.resource("dynamodb", region_name="us-east-1").Table("subscriptions")

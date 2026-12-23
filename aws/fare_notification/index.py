@@ -11,7 +11,7 @@ import boto3
 from boto3.dynamodb.conditions import Key
 
 REGION = "us-east-1"
-CITIES = {"TPE": "台北", "TYO": "東京", "SEL": "首爾"}
+CITIES = {"TPE": "台北", "TYO": "東京", "SEL": "首爾", "LON": "倫敦"}
 secrets = boto3.client("secretsmanager", region_name=REGION)
 history = boto3.resource("dynamodb", region_name=REGION).Table("notification_history")
 

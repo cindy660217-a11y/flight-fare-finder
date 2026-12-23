@@ -1,6 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 
-export type PlanName = 'tokyo' | 'seoul';
+export type PlanName = 'tokyo' | 'seoul' | 'london';
 export type Subscription = { plan_name: PlanName; target_price: number };
 
 /** The login was missing, expired, or rejected by the API. */

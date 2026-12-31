@@ -22,3 +22,6 @@ dist
 *.sln
 *.sw?
 __pycache__
+
+# ECPay's official skill: its license forbids redistribution, so each clone fetches its own copy (see AGENTS.md)
+/.claude/skills/ecpay/

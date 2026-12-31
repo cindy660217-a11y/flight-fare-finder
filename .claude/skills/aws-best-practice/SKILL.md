@@ -5,7 +5,7 @@ description: Hard rules and operational SOP for the AWS side of the Flight Price
 
 # AWS Best Practice (Flight Price Notifier — serverless)
 
-This course's AWS side is **100% serverless** — there is **no EC2, no SSH, no SSM, no systemd**. The pieces are: **6 Lambdas**, **2 DynamoDB tables** (`subscriptions`, `notification_history`), **2 SQS queues**, an **S3** routes config, **API Gateway (HTTP API v2)**, **EventBridge**, and **Secrets Manager**. AWS access in Cowork is the official **AWS MCP** connector, signed in through the browser (OAuth — no IAM user, no access key; set up in [[m0-landing-and-signin]] Step 5.2); every command pins **`--region us-east-1`** (`region_name="us-east-1"` in AWS MCP scripts).
+This course's AWS side is **100% serverless** — there is **no EC2, no SSH, no SSM, no systemd**. The pieces are: **6 Lambdas**, **2 DynamoDB tables** (`subscriptions`, `notification_history`), **2 SQS queues**, an **S3** routes config, **API Gateway (HTTP API v2)**, **EventBridge**, and **Secrets Manager**. AWS access in Cowork is the official **AWS MCP** connector, signed in through the browser (OAuth — no IAM user, no access key; set up in [[m1-flight-price-checker-prerequisites]] Part A); every command pins **`--region us-east-1`** (`region_name="us-east-1"` in AWS MCP scripts).
 
 When guiding a student through AWS operations, **apply these rules proactively** — stop them before they break one. Each rule maps to a real failure mode of *this* stack.
 
@@ -47,8 +47,9 @@ What that means in practice:
 4. **🟢 Logs:** `logs FilterLogEvents` works. Gotcha: an unquoted `filterPattern` like `mcp-test` matches nothing (`-test` means "exclude"); quote it: `"\"mcp-test invoked\""`.
 5. **🟢 Waiting:** poll inside one script with `await asyncio.sleep(…)` (e.g. `GetFunction` until `State == "Active"`, `DescribeStacks` until `CREATE_COMPLETE`). There is no CLI `wait`, and you don't need one.
 6. **🟢 No JMESPath.** There is no `--query`; filter the response in Python (`[s["Name"] for s in resp["SecretList"]]`).
-7. **IAM propagation:** `CreateFunction` right after creating a role fails with `The role defined for the function cannot be assumed by Lambda` — retry in-script with `asyncio.sleep(5)` (worked on the 3rd attempt).
-8. **Git on the mounted folder fails** (`config.lock: Operation not permitted` — FUSE can't do git's locking). **Clone into a native dir** (the agent's home); treat the working copy as **ephemeral** — GitHub + Vercel are the source of truth.
+7. **Booleans are real booleans.** e.g. DynamoDB `Query` newest-first is `"ScanIndexForward": False` in `params` (the old CLI's `--no-scan-index-forward` quirk doesn't apply).
+8. **IAM propagation:** `CreateFunction` right after creating a role fails with `The role defined for the function cannot be assumed by Lambda` — retry in-script with `asyncio.sleep(5)` (worked on the 3rd attempt).
+9. **Git on the mounted folder fails** (`config.lock: Operation not permitted` — FUSE can't do git's locking). **Clone into a native dir** (the agent's home); treat the working copy as **ephemeral** — GitHub + Vercel are the source of truth.
 
 **→ Deployed shape ≠ repo layout (state this up front).** Every function in this stack deploys as a **single-file `index.handler`** — *not* the `aws/<fn>/handler.py` + a `common/` package the repo sources suggest. Fold shared helpers (CMV, ddb access) **into each `index.py`** (boto3/stdlib only — the runtime already has boto3). The repo's `aws/` tree can lag the deployed code; treat the deployed function as the source of truth for behavior.
 
@@ -172,6 +173,29 @@ result
 3. `lambda Invoke` `flight-seed` with `Payload = json.dumps({"bucket": …, "key": "lambda/x.zip", "b64": "<BASE64>", "ct": "application/zip"})`.
 4. **HARD RULE: `s3 HeadObject` and require ETag == the local md5 before `CreateFunction`/`UpdateFunctionCode` with `Code.S3Bucket/S3Key`.** The base64 text is copied by the model from the bash output into the script, and long copies have corrupted silently before (same-length one-character substitutions that only the ETag check caught). For a zip over ~1.5 KB, split the base64 into ~600-char pieces aligned to 4-char boundaries, seed each to its own key, check each part's ETag, then join them with a `flight-assemble` Lambda (read the parts in order, `put_object` the concatenation) and check the final ETag.
 
+**→ Reading deployed Lambda source in Cowork: the `flight-srcdump` helper.** "The deployed function is the source of truth" (above) is only useful if you can *read* it — and in Cowork you can't download it directly: `GetFunction` returns a presigned code URL, but neither the AWS MCP script sandbox nor the bash sandbox can fetch it, and the script sandbox can't unzip. So when you need to faithfully **extend** an existing function (e.g. M2 layering `subscription_status` onto M1's `save_subscription`, or the `active`-gate onto the `parser`), deploy a third standing helper alongside `flight-seed`/`flight-assemble`:
+
+```python
+# flight-srcdump — downloads a target function's own deployment zip, extracts the .py,
+# and writes the source to SSM /flight/srcdump/<fn> so you can read it inline.
+import boto3, urllib.request, io, zipfile, json
+def handler(e, c):
+    lam, ssm = boto3.client("lambda"), boto3.client("ssm")
+    url = lam.get_function(FunctionName=e["fn"])["Code"]["Location"]   # presigned; runs INSIDE AWS, so reachable
+    z = zipfile.ZipFile(io.BytesIO(urllib.request.urlopen(url).read()))
+    src = "\n\n# ===== %s =====\n" % e["fn"] + "\n".join(
+        "### FILE: %s\n%s" % (n, z.read(n).decode("utf-8", "replace"))
+        for n in z.namelist() if n.endswith(".py"))
+    ssm.put_parameter(Name="/flight/srcdump/%s" % e["fn"], Value=src[:4096],
+                      Type="String", Overwrite=True)              # 4 KB Standard cap; use Advanced/parts if bigger
+    return {"ok": True, "files": [n for n in z.namelist() if n.endswith(".py")], "bytes": len(src)}
+```
+
+- Its role needs **`lambda:GetFunction`** on the target + **`ssm:PutParameter`** on `/flight/srcdump/*` (add to `flight-lambda-role`).
+- Read it back inline (this the sandbox/MCP *can* do): `aws ssm get-parameter --name /flight/srcdump/flight-save-subscription --query "Parameter.Value" --output text --region us-east-1`.
+- Source over ~4 KB: write `Type=Advanced` (8 KB) or have `flight-srcdump` split into `/flight/srcdump/<fn>/<n>` parts and read them in order (same chunking idea as `flight-assemble`).
+- **Inspect before you modify.** The repo's `aws/` tree can lag the live code (constraint **Deployed shape ≠ repo layout**); dump the deployed source first, edit *that*, then redeploy via Method 2 — don't extend the stale repo copy.
+
 ---
 
 ## Hard rules
@@ -200,6 +224,8 @@ result
 | `flight/telegram` | `{"bot_token":"…"}` | M4 | **Lambda runtime** (chat) |
 | `flight/anthropic` | `{"api_key":"sk-ant-…"}` | M4 | **Lambda runtime** (chat) |
 | `flight/github` | `{"pat":"github_pat_…"}` or bare string | M0 (Step 6) | **session bootstrap** — the Cowork git tool, to push (M1.1 prereq just discovers it) |
+
+> **PAT secret name can differ** — the table's `flight/github` is the convention, but a real build had the GitHub PAT under **`github/personal-access-token`** instead. Before assuming it's missing, list the secrets and check both names: `aws secretsmanager list-secrets --query "SecretList[].Name" --region us-east-1` → grep for `github`. Use whichever exists; don't re-collect a PAT that's already stored under the other name.
 | `flight/supabase` | `{"url":"…","publishable_key":"…"}` | M0 | **session recall** — the front-end build env (publishable key is **public by design**) |
 
 **Two kinds of secret, treated the same way for storage but not for sensitivity:**
@@ -298,7 +324,7 @@ There's **no `stripe listen` equivalent** — ECPay needs a public URL. Test via
 
 ### Rule 8 — Connect via the AWS MCP sign-in (no access keys); one shared `flight-lambda-role`
 
-> **The rule:** Cowork reaches AWS only through the **AWS MCP** connector, signed in through the browser ([[m0-landing-and-signin]] Step 5.2) — **no IAM user + access key, no `~/.aws/credentials`, no `AKIA…` key pasted anywhere.** All Lambdas assume one **`flight-lambda-role`** scoped to exactly this project's resources.
+> **The rule:** Cowork reaches AWS only through the **AWS MCP** connector, signed in through the browser ([[m1-flight-price-checker-prerequisites]] Part A) — **no IAM user + access key, no `~/.aws/credentials`, no `AKIA…` key pasted anywhere.** All Lambdas assume one **`flight-lambda-role`** scoped to exactly this project's resources.
 
 **Why:** An access key is a long-lived credential — once it's in a file, a chat, or a screenshot, anyone who sees it has that access until someone revokes it. The OAuth sign-in leaves no key to leak; you cut access by removing the connector. For the Lambdas, one shared role is fine at course scale; its inline policy is scoped to the two table ARNs, the two queue ARNs, the `flight/*` secrets, the S3 routes prefix, and `lambda:InvokeFunction` on `flight-parser` — **not** `Resource: "*"`.
 

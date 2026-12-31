@@ -33,18 +33,6 @@ This course runs mainly in **Cowork** — you talk to a Cowork agent with the **
 
 > **Read [[aws-best-practice]] *Cowork execution constraints* once before you deploy.** The one rule that bites: **AWS MCP silently corrupts every byte ≥ `0x80`** in blob parameters (S3 bodies, `Code.ZipFile`, invoke payloads), so only ASCII goes through `call_boto3`. Deploy methods: **Method A — ASCII-safe zip → `Code.ZipFile`** (recommended, any size: Part 1.2's parser/wrapper, Part 1.3's notification Lambda); **Method B — inline CFN** still works for Part 1.1's small Lambdas as written. Other AWS MCP behavior: `Invoke` returns the payload inline (read it directly); logs via `logs FilterLogEvents`; wait by polling with `asyncio.sleep` inside the script; filter results in Python (no `--query`).
 
-## Architecture
-
-![Flight Fare / Notification architecture (M1) — Cowork pushes to the GitHub repo, which deploys the Vercel Product Site (Supabase auth). The Flight Fare Checker group: EventBridge → Parser Wrapper → Parser (×N) reads Flight Routes [S3] + the 3rd-party travelpayouts API and scans Subscriptions [DynamoDB] for subscriber + target price; matches go to SQS. The Notification group: Flight Fare Notification Lambda dedups against Notification History [DynamoDB] and sends via Email [Resend]. Legend: orange = manual input, teal = main component, pink = user data.](assets/flight-notification-architecture-m1.png)
-
-How the diagram maps to M1 (the boxes you build, by part):
-- **Part 1.1 (Subscribe):** `Subscriptions [DynamoDB]` (pink = user data), fed via the `Product Site [Vercel]` `POST /subscribe`. The repo loop on the left — `Cowork (claude code) → Repo (GitHub) → Product Site (Vercel)` — is the M0 carryover that ships UI changes.
-- **Part 1.2 (Fetch on schedule):** `Event Bridge → Parser Wrapper → Parser (×N)`, reading the admin-managed `Flight Routes [S3]` (orange = manual input) and the `3rd-party Parser API [travelpayouts]`, scanning `Subscriptions` for `subscriber` + `target price`, and enqueuing matches (`from / to / subscriber / target price / flight link`) to **SQS**.
-- **Part 1.3 (Email on target):** `Flight Fare Notification` Lambda pulls from SQS, dedups against `Notification History [DynamoDB]` (pink = user data), and sends `Email [Resend]`.
-- **Shared Structure** (legend, bottom-left): the `Library Layer` + `Lambda` pattern every λ box reuses.
-
-The same system as a text fallback:
-
 ## Full system (what you're building)
 
 ```

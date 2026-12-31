@@ -1,4 +1,4 @@
-"""flight-parser: fetches one route's cheapest fare for next month and queues every subscriber whose target is met."""
+"""flight-parser: fetches one route's cheapest fare for next month and queues every paying subscriber whose target is met."""
 import json
 import os
 import urllib.parse
@@ -7,6 +7,9 @@ from datetime import datetime, timedelta, timezone
 
 import boto3
 from boto3.dynamodb.conditions import Attr
+from botocore.exceptions import ClientError
+
+import lifecycle
 
 REGION = "us-east-1"
 TAIPEI = timezone(timedelta(hours=8))
@@ -63,6 +66,22 @@ def subscribers(route):
         options["ExclusiveStartKey"] = page["LastEvaluatedKey"]
 
 
+def retire(item):
+    """Mark a cancelled subscription as expired once its paid period is over."""
+    try:
+        table.update_item(
+            Key={"email": item["email"], "route": item["route"]},
+            UpdateExpression="SET subscription_status = :expired",
+            ConditionExpression="subscription_status = :cancelled AND current_period_end = :end",
+            ExpressionAttributeValues={
+                ":expired": "expired", ":cancelled": "cancelled", ":end": item["current_period_end"],
+            },
+        )
+    except ClientError as error:
+        if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+
+
 def handler(event, context):
     origin, destination, route = event["origin"], event["destination"], event["route"]
     secret = secrets.get_secret_value(SecretId="flight/travelpayouts")
@@ -78,8 +97,16 @@ def handler(event, context):
     print(route, month, cheapest["price"], "TWD", cheapest_usd["price"] if cheapest_usd else "-", "USD")
 
     queue_url = None
-    matched = 0
+    matched = unpaid = 0
+    now = lifecycle.now()
     for item in subscribers(route):
+        status = lifecycle.current_status(item, now)
+        if status == "expired" and item["subscription_status"] == "cancelled":
+            retire(item)
+        # The paywall: active, or cancelled with paid time left.
+        if status not in ("active", "cancelled"):
+            unpaid += 1
+            continue
         if item["target_price"] < cheapest["price"]:
             continue
         message = {
@@ -94,5 +121,5 @@ def handler(event, context):
         queue_url = queue_url or sqs.get_queue_url(QueueName=os.environ["FARE_QUEUE"])["QueueUrl"]
         sqs.send_message(QueueUrl=queue_url, MessageBody=json.dumps(message))
         matched += 1
-    print(route, "matched", matched)
+    print(route, "matched", matched, "skipped unpaid", unpaid)
     return {"route": route, "month": month, "cheapest": cheapest["price"], "matched": matched}

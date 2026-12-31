@@ -4,6 +4,9 @@ import json
 import boto3
 from boto3.dynamodb.conditions import Key
 
+import ecpay
+import lifecycle
+
 table = boto3.resource("dynamodb", region_name="us-east-1").Table("subscriptions")
 
 
@@ -25,7 +28,11 @@ def handler(event, context):
     if not email:
         return respond(401, {"error": "unauthorized"})
     items = table.query(KeyConditionExpression=Key("email").eq(email)).get("Items", [])
+    config = ecpay.load_config()
+    now = lifecycle.now()
     return respond(200, {
+        "monthly_price": int(config["amount"]),
+        "test_mode": config["env"] != "prod",
         "subscriptions": [
             {
                 "plan_name": item["plan_name"],
@@ -33,6 +40,8 @@ def handler(event, context):
                 "target_price": int(item["target_price"]),
                 "currency": item["currency"],
                 "updated_at": item["updated_at"],
+                "subscription_status": lifecycle.current_status(item, now),
+                "current_period_end": item.get("current_period_end"),
             }
             for item in items
         ]
